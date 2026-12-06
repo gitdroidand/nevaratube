@@ -1,6 +1,6 @@
 # NevaraTube for Android (Qt 6 UI + Kotlin platform layer)
 
-Android is built in CI for **arm64-v8a** using Qt 6.7.3, JDK 17, Android SDK 34 and NDK 26.1.10909125.
+Android CI builds a **32-bit ARM APK (armeabi-v7a)** using Qt 6.7.3, JDK 17, Android SDK 34 and NDK 26.1.10909125.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ Qt Quick UI (shared QML) -> AppController (C++) -> Core (C++23)
 ## Build locally
 
 Requirements:
-- Qt 6.7.3 for Android (arm64-v8a) and matching host Qt tools
+- Qt 6.7.3 for Android (**android_armv7**) and matching host Qt tools
 - Android SDK platform 34 and build-tools 34.0.0
 - Android NDK 26.1.10909125
 - JDK 17
@@ -28,20 +28,20 @@ Requirements:
 Configure with the Android Qt toolchain (not the host Qt toolchain):
 
 ```bash
-cmake -S . -B build-android -G Ninja \
+cmake -S . -B build-android-arm32 -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$QT_ANDROID/lib/cmake/Qt6/qt.toolchain.cmake" \
   -DQT_HOST_PATH="$QT_HOST" \
   -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
   -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
-  -DANDROID_ABI=arm64-v8a \
+  -DANDROID_ABI=armeabi-v7a \
   -DANDROID_PLATFORM=android-24 \
   -DNT_BUILD_TESTS=OFF \
   -DCMAKE_BUILD_TYPE=Release
 
-cmake --build build-android --target apk
+cmake --build build-android-arm32 --target apk
 ```
 
-The APK is generated under `build-android` (normally in the Qt Android packaging output directory). CI uploads it as the `nevatube-android-arm64-v8a` artifact.
+The APK is generated under `build-android-arm32` (normally in the Qt Android packaging output directory). CI uploads it as the `nevatube-android-armeabi-v7a` artifact.
 
 ## Runtime permissions
 
