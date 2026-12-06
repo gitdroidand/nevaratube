@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NevaraTube
+GenericName=Media Downloader
+Comment=Modern YouTube media download manager
+Exec=nevatube
+Icon=nevatube
+Terminal=false
+Categories=AudioVideo;Network;Qt;
+Keywords=youtube;download;video;audio;yt-dlp;
