@@ -1,38 +1,53 @@
-# NevaraTube for Android (Qt 6 UI + thin Kotlin layer)
+# NevaraTube for Android (Qt 6 UI + Kotlin platform layer)
 
-Status: **written but not built in the project's test environment** (no Android SDK/NDK/Qt-for-Android there).
-The C++ JNI code is syntax-checked; the Kotlin sources are not compiled. Expect small fixes on first build.
+Android is built in CI for **arm64-v8a** using Qt 6.7.3, JDK 17, Android SDK 34 and NDK 26.1.10909125.
 
 ## Architecture
-```
-Qt Quick UI (shared QML)  ->  AppController (C++)  ->  Core (C++23)
-                                                     \->  IProcess / IPlatformServices (platform/impl/android, JNI)
-                                                              \->  Kotlin: Engine (yt-dlp + ffmpeg), Bridge (permissions, service)
-```
-- `Engine.kt`: runs yt-dlp through [youtubedl-android](https://github.com/yausername/youtubedl-android) (embedded Python, yt-dlp, ffmpeg) and streams each output line to C++.
-- `Bridge.kt`: *All files access* (MANAGE_EXTERNAL_STORAGE) check/request, foreground-service control.
-- `DownloadService.kt`: foreground service (type `dataSync`) + notification + wake lock while downloading.
-- `NevaraActivity.kt`: extends `QtActivity`, initialises the engine and asks for notification permission.
-- Files are saved to `/storage/emulated/0/Download/Nevara` (needs *All files access*; the app opens the system settings page for it).
 
-## Build
-Requirements: Qt 6.5+ for Android (arm64-v8a), Android SDK 34, NDK r26+, JDK 17.
+```
+Qt Quick UI (shared QML) -> AppController (C++) -> Core (C++23)
+                                                   -> IProcess / IPlatformServices (JNI)
+                                                        -> Kotlin Engine (yt-dlp + FFmpeg)
+                                                        -> Kotlin Bridge / DownloadService
+```
 
-1. Qt Creator: open `CMakeLists.txt`, pick the *Android Qt 6.x Clang arm64-v8a* kit, build.
-   CLI: `cmake -S . -B build-android -DCMAKE_TOOLCHAIN_FILE=$QT_ANDROID/lib/cmake/Qt6/qt.toolchain.cmake -DQT_HOST_PATH=$QT_HOST -DANDROID_SDK_ROOT=$ANDROID_SDK -DANDROID_NDK_ROOT=$ANDROID_NDK -DNT_BUILD_TESTS=OFF && cmake --build build-android --target apk`
-2. Gradle dependencies: Qt generates `build.gradle` from its template. Add these lines to it
-   (Qt Creator: *Projects -> Build -> Android -> Create Templates*, then edit `android/build.gradle`):
-   ```gradle
-   repositories { mavenCentral(); maven { url 'https://jitpack.io' } }
-   dependencies {
-       implementation 'io.github.junkfood02.youtubedl-android:library:0.17.2'
-       implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.17.2'
-       implementation 'androidx.core:core-ktx:1.13.1'
-   }
-   android {
-       packagingOptions { jniLibs { useLegacyPackaging = true } }
-       kotlinOptions { jvmTarget = '17' }
-   }
-   ```
-   and apply the Kotlin plugin (`apply plugin: 'kotlin-android'`) plus `sourceSets { main.java.srcDirs += 'kotlin' }`.
-3. `minSdk` must be 24 or higher.
+- `Engine.kt` runs yt-dlp through `youtubedl-android`, which bundles Python and yt-dlp; the FFmpeg AAR provides FFmpeg for post-processing.
+- `Bridge.kt` handles All files access and foreground-service control.
+- `DownloadService.kt` keeps downloads active in the foreground and holds a bounded wake lock.
+- `NevaraActivity.kt` initializes the JNI bridge and the embedded download engine.
+- Kotlin sources live in `android/kotlin`; the custom Gradle template explicitly adds that directory to the Kotlin/Java source set.
+
+## Build locally
+
+Requirements:
+- Qt 6.7.3 for Android (arm64-v8a) and matching host Qt tools
+- Android SDK platform 34 and build-tools 34.0.0
+- Android NDK 26.1.10909125
+- JDK 17
+
+Configure with the Android Qt toolchain (not the host Qt toolchain):
+
+```bash
+cmake -S . -B build-android -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$QT_ANDROID/lib/cmake/Qt6/qt.toolchain.cmake" \
+  -DQT_HOST_PATH="$QT_HOST" \
+  -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+  -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
+  -DANDROID_ABI=arm64-v8a \
+  -DANDROID_PLATFORM=android-24 \
+  -DNT_BUILD_TESTS=OFF \
+  -DCMAKE_BUILD_TYPE=Release
+
+cmake --build build-android --target apk
+```
+
+The APK is generated under `build-android` (normally in the Qt Android packaging output directory). CI uploads it as the `nevatube-android-arm64-v8a` artifact.
+
+## Runtime permissions
+
+The app requests All files access on Android 11+ to save files under `Download/Nevara`, and requests notification permission on Android 13+. Android scoped-storage rules and Google Play's policy for `MANAGE_EXTERNAL_STORAGE` still apply.
+
+## Dependencies
+
+- [youtubedl-android](https://github.com/yausername/youtubedl-android) 0.17.2 (library + FFmpeg)
+- AndroidX Core KTX 1.13.1

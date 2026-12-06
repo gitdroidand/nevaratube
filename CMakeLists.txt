@@ -59,7 +59,7 @@ set(NT_QML_FILES
     qml/ThemeToggle.qml qml/NvLogo.qml qml/Toast.qml qml/Reveal.qml qml/EmptyState.qml
     qml/PreviewCard.qml qml/DownloadItem.qml qml/HomePanel.qml qml/QueuePanel.qml
     qml/SettingRow.qml qml/SettingsPage.qml qml/NavButton.qml qml/DisclaimerPopup.qml)
-foreach(f ${NT_QML_FILES})   # flat resource layout: qrc:/Nevara/<Name>.qml next to the qmldir
+foreach(f ${NT_QML_FILES})
     get_filename_component(n ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
@@ -81,6 +81,8 @@ set_target_properties(nevatube PROPERTIES WIN32_EXECUTABLE ON OUTPUT_NAME nevatu
 
 if(ANDROID)
     set_property(TARGET nevatube PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR ${CMAKE_SOURCE_DIR}/android)
+    set_property(TARGET nevatube PROPERTY QT_ANDROID_MIN_SDK_VERSION 24)
+    set_property(TARGET nevatube PROPERTY QT_ANDROID_TARGET_SDK_VERSION 34)
     target_link_libraries(nevatube PRIVATE Qt6::Core)
     target_link_libraries(nt_platform PUBLIC Qt6::Core)
 endif()
@@ -95,7 +97,7 @@ if(NT_BUILD_TESTS AND NOT ANDROID)
 
     qt_add_executable(real_e2e tests/real_e2e.cpp)
     target_link_libraries(real_e2e PRIVATE nt_app)
-    add_test(NAME e2e_real_tools COMMAND real_e2e)   # skipped unless NT_REAL_URL is set
+    add_test(NAME e2e_real_tools COMMAND real_e2e)
 
     qt_add_executable(ui_test tests/ui_test.cpp)
     nt_add_qml(ui_test)
