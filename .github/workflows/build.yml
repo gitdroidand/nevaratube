@@ -95,17 +95,17 @@ jobs:
           target: desktop
           cache: true
 
-      - name: Install Qt for Android (arm64-v8a)
+      - name: Install Qt for Android (armeabi-v7a)
         id: qt-android
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
           target: android
-          arch: android_arm64_v8a
+          arch: android_armv7
           cache: true
           set-env: false
 
-      - name: Configure and build Android APK
+      - name: Configure and build Android ARM32 APK
         shell: bash
         env:
           QT_HOST_ROOT: ${{ steps.qt-host.outputs.qt-root-dir }}
@@ -117,28 +117,28 @@ jobs:
           test -f "$QT_ANDROID_ROOT/lib/cmake/Qt6/qt.toolchain.cmake"
           test -x "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
 
-          cmake -S . -B build-android -G Ninja \
+          cmake -S . -B build-android-arm32 -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$QT_ANDROID_ROOT/lib/cmake/Qt6/qt.toolchain.cmake" \
             -DQT_HOST_PATH="$QT_HOST_ROOT" \
             -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
-            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_ABI=armeabi-v7a \
             -DANDROID_PLATFORM=android-24 \
             -DNT_BUILD_TESTS=OFF \
             -DCMAKE_BUILD_TYPE=Release
 
-          cmake --build build-android --target apk --parallel 2
+          cmake --build build-android-arm32 --target apk --parallel 2
 
-          mapfile -t apks < <(find build-android -type f -name '*.apk' -print)
+          mapfile -t apks < <(find build-android-arm32 -type f -name '*.apk' -print)
           if [ "${#apks[@]}" -eq 0 ]; then
-            echo "Android build completed without producing an APK" >&2
+            echo "Android ARM32 build completed without producing an APK" >&2
             exit 1
           fi
           printf 'APK: %s\n' "${apks[@]}"
 
-      - name: Upload Android APK
+      - name: Upload Android ARM32 APK
         uses: actions/upload-artifact@v4
         with:
-          name: nevatube-android-arm64-v8a
-          path: build-android/**/*.apk
+          name: nevatube-android-armeabi-v7a
+          path: build-android-arm32/**/*.apk
           if-no-files-found: error
