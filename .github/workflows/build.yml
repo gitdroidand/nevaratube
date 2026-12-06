@@ -54,7 +54,9 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          export PATH="$IQTA_TOOLS/mingw1310_64/bin:$PATH"
+          ctest --test-dir build --output-on-failure
       - name: Bundle (windeployqt + yt-dlp + ffmpeg)
         shell: pwsh
         run: ./packaging/bundle-windows.ps1 -BuildDir build
