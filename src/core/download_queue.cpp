@@ -17,6 +17,9 @@ DownloadQueue::~DownloadQueue() {
         for (auto& e : all_) e->cancel = true;
     }
     cv_.notify_all();
+    for (auto& worker : workers_) {
+        if (worker.joinable()) worker.join();
+    }
 }
 
 std::uint64_t DownloadQueue::enqueue(std::string url, std::string outputDir, std::string format) {
