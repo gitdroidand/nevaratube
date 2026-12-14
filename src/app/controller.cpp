@@ -8,6 +8,11 @@
 
 #include "core/version.h"
 
+#ifdef Q_OS_ANDROID
+#include <jni.h>
+#include "platform/impl/android/jni_bridge.h"
+#endif
+
 AppController::AppController(nt::IExtractor& extractor, nt::IProcess& process, nt::IPaths& paths,
                              nt::IPlatformServices& services, QObject* parent)
     : QObject(parent),
@@ -209,6 +214,49 @@ void AppController::checkTools() {
 }
 
 void AppController::requestStoragePermission() { services_.requestStoragePermission(); }
+
+
+void AppController::importCookies() {
+#ifdef Q_OS_ANDROID
+    if (!nt::android::ready()) {
+        emit toast(tr("Android bridge is not ready"), "error");
+        return;
+    }
+    nt::android::ScopedEnv scoped;
+    if (!scoped) return;
+    JNIEnv* env = scoped.get();
+    jmethodID method = env->GetStaticMethodID(nt::android::bridgeClass(), "openCookiesPicker", "()V");
+    if (method) env->CallStaticVoidMethod(nt::android::bridgeClass(), method);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        emit toast(tr("Could not open the file picker"), "error");
+        return;
+    }
+    emit toast(tr("Select a Netscape cookies.txt file"), "info");
+#else
+    emit toast(tr("Cookie import is currently available on Android"), "info");
+#endif
+}
+
+void AppController::removeCookies() {
+#ifdef Q_OS_ANDROID
+    if (!nt::android::ready()) return;
+    nt::android::ScopedEnv scoped;
+    if (!scoped) return;
+    JNIEnv* env = scoped.get();
+    jmethodID method = env->GetStaticMethodID(nt::android::bridgeClass(), "removeCookies", "()Z");
+    if (!method) return;
+    const jboolean removed = env->CallStaticBooleanMethod(nt::android::bridgeClass(), method);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        emit toast(tr("Could not remove cookies"), "error");
+        return;
+    }
+    emit toast(removed ? tr("Saved cookies removed") : tr("Could not remove cookies"), removed ? "success" : "error");
+#else
+    emit toast(tr("Cookie import is currently available on Android"), "info");
+#endif
+}
 
 void AppController::refreshStorage() {
     const bool g = services_.hasStoragePermission();
