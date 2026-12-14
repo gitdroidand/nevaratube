@@ -139,11 +139,11 @@ jobs:
             echo "Android ARM32 build completed without producing an APK" >&2
             exit 1
           fi
-          printf 'APK: %s\n' "${apks[@]}"
+          printf 'APK: %s\\n' "${apks[@]}"
 
       - name: Upload Android ARM32 APK
         uses: actions/upload-artifact@v4
         with:
           name: nevatube-android-armeabi-v7a
-          path: build-android-arm32/**/nevara-abi-unsigned.apk
+          path: build-android-arm32/android-build/nevatube.apk
           if-no-files-found: error
