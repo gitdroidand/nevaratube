@@ -2,6 +2,8 @@ package org.nevara.tube
 
 import android.content.Context
 import android.util.Log
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.ffmpeg.FFmpeg
@@ -12,7 +14,11 @@ import com.yausername.ffmpeg.FFmpeg
  */
 object Engine {
     private const val TAG = "NevaraEngine"
+    private const val PREFS = "nevara_private_settings"
+    private const val COOKIES_PATH = "cookies_path"
     @Volatile private var ready = false
+    @Volatile private var initError: String? = null
+    private val initFinished = CountDownLatch(1)
 
     // Implemented in C++ (platform/impl/android).
     @JvmStatic external fun nativeInit()
@@ -27,8 +33,12 @@ object Engine {
             YoutubeDL.getInstance().init(context.applicationContext)
             FFmpeg.getInstance().init(context.applicationContext)
             ready = true
+            initError = null
         } catch (t: Throwable) {
+            initError = t.message ?: t.javaClass.simpleName
             Log.e(TAG, "engine init failed", t)
+        } finally {
+            initFinished.countDown()
         }
     }
 
@@ -40,6 +50,16 @@ object Engine {
     fun run(args: Array<String>, sinkId: Long, processId: String): Int {
         if (args.isEmpty()) return 1
         val emit = { line: String -> nativeOnLine(sinkId, line) }
+
+        // AppController checks tools at startup; wait for asynchronous engine initialization.
+        if (!ready && !initFinished.await(60, TimeUnit.SECONDS)) {
+            emit("ERROR: engine initialization timed out")
+            return 1
+        }
+        if (!ready) {
+            emit("ERROR: engine initialization failed: " + (initError ?: "unknown error"))
+            return 1
+        }
 
         return when (args[0]) {
             "ffmpeg" -> {
@@ -56,15 +76,48 @@ object Engine {
 
         if (args.size == 1 && args[0] == "--version") {
             return try {
-                emit(YoutubeDL.getInstance().version(null) ?: "unknown"); 0
-            } catch (t: Throwable) { 1 }
+                // Run the bundled yt-dlp script through embedded Python. The library's
+                // version(context) reads updater metadata, not the bundled script itself.
+                val request = YoutubeDLRequest("https://example.com").addOption("--version")
+                val response = YoutubeDL.getInstance().execute(request, processId)
+                if (response.exitCode != 0) {
+                    emit("ERROR: yt-dlp version check exited with " + response.exitCode)
+                    if (response.err.isNotBlank()) emit(response.err.trim())
+                    return response.exitCode
+                }
+                val version = response.out.lineSequence().map { it.trim() }
+                    .firstOrNull { it.isNotEmpty() }
+                if (version.isNullOrBlank()) {
+                    emit("ERROR: yt-dlp returned an empty version")
+                    if (response.err.isNotBlank()) emit(response.err.trim())
+                    return 1
+                }
+                emit(version)
+                0
+            } catch (t: Throwable) {
+                Log.e(TAG, "yt-dlp version check failed", t)
+                emit("ERROR: yt-dlp version check failed: " + (t.message ?: t.javaClass.simpleName))
+                1
+            }
         }
         if (args.isEmpty()) return 1
 
+        // Inject the privately stored cookie jar for metadata extraction and downloads.
+        // Explicit --cookies arguments supplied by the caller always take precedence.
+        val context = Bridge.appContext
+        val cookiePath = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            ?.getString(COOKIES_PATH, null)
+        val effectiveArgs = args.toMutableList()
+        if (!cookiePath.isNullOrBlank() &&
+            effectiveArgs.none { it == "--cookies" || it.startsWith("--cookies=") }) {
+            effectiveArgs.add(0, "--cookies")
+            effectiveArgs.add(1, cookiePath)
+        }
+
         // The last argument is the URL; the rest are options (flag, or flag + value).
-        val url = args.last()
+        val url = effectiveArgs.last()
         val request = YoutubeDLRequest(url)
-        val opts = args.dropLast(1)
+        val opts = effectiveArgs.dropLast(1)
         var i = 0
         while (i < opts.size) {
             val flag = opts[i]

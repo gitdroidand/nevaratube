@@ -88,6 +88,8 @@ public:
     Q_INVOKABLE void checkTools();
     Q_INVOKABLE void requestStoragePermission();
     Q_INVOKABLE void refreshStorage();
+    Q_INVOKABLE void importCookies();
+    Q_INVOKABLE void removeCookies();
 
 signals:
     void themeModeChanged();

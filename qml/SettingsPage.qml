@@ -134,6 +134,43 @@ Item {
                 }
             }
 
+            // ---------- Android cookies ----------
+            NvCard {
+                visible: app.isMobile
+                width: parent.width
+                height: cookiesCol.height + padding * 2
+                Column {
+                    id: cookiesCol
+                    width: parent.width
+                    spacing: 10
+                    SettingRow {
+                        icon: "lock"
+                        iconTint: Theme.success
+                        title: qsTr("YouTube / site cookies")
+                        subtitle: qsTr("Import a Netscape cookies.txt file for videos that require sign-in.")
+                    }
+                    NvButton {
+                        width: parent.width
+                        text: qsTr("Import or replace cookies.txt")
+                        icon: "download"
+                        onClicked: app.importCookies()
+                    }
+                    NvButton {
+                        width: parent.width
+                        text: qsTr("Remove saved cookies")
+                        icon: "close"
+                        onClicked: app.removeCookies()
+                    }
+                    NvText {
+                        width: parent.width
+                        color: Theme.textDim
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.Wrap
+                        text: qsTr("The file is copied into private app storage and applied automatically to yt-dlp. Export cookies in Netscape format. Cookies contain sensitive session data; do not share the file.")
+                    }
+                }
+            }
+
             // ---------- tools ----------
             NvCard {
                 width: parent.width

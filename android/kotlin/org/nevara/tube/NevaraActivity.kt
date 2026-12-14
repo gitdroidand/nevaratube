@@ -1,6 +1,7 @@
 package org.nevara.tube
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +28,12 @@ class NevaraActivity : QtActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1002)
         }
+    }
+
+    @Deprecated("Deprecated in Android API, retained for compatibility with QtActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        Bridge.onCookiesPickerResult(requestCode, resultCode, data)
     }
 
     override fun onDestroy() {

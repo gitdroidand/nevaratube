@@ -54,7 +54,7 @@ private:
     int running_ = 0;
     bool stop_ = false;
     // Declared last so it is destroyed (joined) first.
-    std::vector<std::jthread> workers_;
+    std::vector<std::thread> workers_;
 };
 
 }  // namespace nt
