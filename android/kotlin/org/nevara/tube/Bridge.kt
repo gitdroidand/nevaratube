@@ -58,7 +58,7 @@ object Bridge {
         act.runOnUiThread {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "text/plain"
+                type = "*/*"
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             act.startActivityForResult(intent, REQUEST_COOKIES)
@@ -82,8 +82,9 @@ object Bridge {
             val valid = temporary.bufferedReader(Charsets.UTF_8).useLines { lines ->
                 var hasCookie = false
                 lines.take(20000).forEach { line ->
-                    if (line.isNotBlank() && !line.startsWith("#")) {
-                        if (line.split('\t').size >= 7) hasCookie = true
+                    val cookieLine = if (line.startsWith("#HttpOnly_")) line.removePrefix("#HttpOnly_") else line
+                    if (cookieLine.isNotBlank() && (!cookieLine.startsWith("#") || line.startsWith("#HttpOnly_"))) {
+                        if (cookieLine.split('\t').size >= 7) hasCookie = true
                     }
                 }
                 hasCookie
