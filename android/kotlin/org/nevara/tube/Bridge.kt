@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.widget.Toast
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import java.io.File
@@ -80,18 +81,16 @@ object Bridge {
             // Accept Netscape cookie files only; never log or expose their contents.
             val valid = temporary.bufferedReader(Charsets.UTF_8).useLines { lines ->
                 var hasCookie = false
-                var headerSeen = false
                 lines.take(20000).forEach { line ->
-                    if (line.startsWith("# Netscape HTTP Cookie File") ||
-                        line.startsWith("# HTTP Cookie File")) headerSeen = true
                     if (line.isNotBlank() && !line.startsWith("#")) {
                         if (line.split('\t').size >= 7) hasCookie = true
                     }
                 }
-                headerSeen || hasCookie
+                hasCookie
             }
             if (!valid || temporary.length() == 0L) {
                 temporary.delete()
+                Toast.makeText(ctx, "Invalid cookies.txt format", Toast.LENGTH_LONG).show()
                 return
             }
             if (destination.exists()) destination.delete()
@@ -102,7 +101,9 @@ object Bridge {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(COOKIES_PATH, destination.absolutePath)
                 .apply()
+            Toast.makeText(ctx, "Cookies imported successfully", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
+            Toast.makeText(ctx, "Could not import cookies.txt", Toast.LENGTH_LONG).show()
             // Keep the previous cookie file and avoid leaking sensitive data to logs.
         }
     }
