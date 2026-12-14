@@ -8,9 +8,14 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import java.io.File
 
 /** Android-only services called from C++ (platform/impl/android/services_android.cpp). */
 object Bridge {
+    private const val REQUEST_COOKIES = 2047
+    private const val PREFS = "nevara_private_settings"
+    private const val COOKIES_PATH = "cookies_path"
+
     @Volatile var activity: Activity? = null
     @Volatile var appContext: Context? = null
 
@@ -43,6 +48,73 @@ object Bridge {
                 )
             }
         }
+    }
+
+    /** Opens the Android system document picker; the selected file is copied into private app storage. */
+    @JvmStatic
+    fun openCookiesPicker() {
+        val act = activity ?: return
+        act.runOnUiThread {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "text/plain"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            act.startActivityForResult(intent, REQUEST_COOKIES)
+        }
+    }
+
+    /** Called by NevaraActivity after the system document picker returns. */
+    @JvmStatic
+    fun onCookiesPickerResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQUEST_COOKIES || resultCode != Activity.RESULT_OK || data?.data == null) return
+        val ctx = appContext ?: return
+        try {
+            val directory = File(ctx.filesDir, "cookies")
+            if (!directory.exists() && !directory.mkdirs()) return
+            val destination = File(directory, "cookies.txt")
+            val temporary = File(directory, "cookies.txt.tmp")
+            val input = ctx.contentResolver.openInputStream(data.data!!) ?: return
+            input.use { source -> temporary.outputStream().use { target -> source.copyTo(target) } }
+
+            // Accept Netscape cookie files only; never log or expose their contents.
+            val valid = temporary.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                var hasCookie = false
+                var headerSeen = false
+                lines.take(20000).forEach { line ->
+                    if (line.startsWith("# Netscape HTTP Cookie File") ||
+                        line.startsWith("# HTTP Cookie File")) headerSeen = true
+                    if (line.isNotBlank() && !line.startsWith("#")) {
+                        if (line.split('\t').size >= 7) hasCookie = true
+                    }
+                }
+                headerSeen || hasCookie
+            }
+            if (!valid || temporary.length() == 0L) {
+                temporary.delete()
+                return
+            }
+            if (destination.exists()) destination.delete()
+            if (!temporary.renameTo(destination)) {
+                temporary.copyTo(destination, overwrite = true)
+                temporary.delete()
+            }
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(COOKIES_PATH, destination.absolutePath)
+                .apply()
+        } catch (_: Exception) {
+            // Keep the previous cookie file and avoid leaking sensitive data to logs.
+        }
+    }
+
+    @JvmStatic
+    fun removeCookies(): Boolean {
+        val ctx = appContext ?: return false
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val path = prefs.getString(COOKIES_PATH, null)
+        val removed = path == null || !File(path).exists() || File(path).delete()
+        if (removed) prefs.edit().remove(COOKIES_PATH).apply()
+        return removed
     }
 
     /** Starts/stops the foreground service so downloads survive the app going to the background. */
