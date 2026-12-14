@@ -145,5 +145,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nevatube-android-armeabi-v7a
-          path: build-android-arm32/**/*.apk
+          path: build-android-arm32/**/nevara-abi-unsigned.apk
           if-no-files-found: error
