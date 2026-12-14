@@ -14,6 +14,8 @@ import com.yausername.ffmpeg.FFmpeg
  */
 object Engine {
     private const val TAG = "NevaraEngine"
+    private const val PREFS = "nevara_private_settings"
+    private const val COOKIES_PATH = "cookies_path"
     @Volatile private var ready = false
     @Volatile private var initError: String? = null
     private val initFinished = CountDownLatch(1)
@@ -100,10 +102,22 @@ object Engine {
         }
         if (args.isEmpty()) return 1
 
+        // Inject the privately stored cookie jar for metadata extraction and downloads.
+        // Explicit --cookies arguments supplied by the caller always take precedence.
+        val context = Bridge.appContext
+        val cookiePath = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            ?.getString(COOKIES_PATH, null)
+        val effectiveArgs = args.toMutableList()
+        if (!cookiePath.isNullOrBlank() &&
+            effectiveArgs.none { it == "--cookies" || it.startsWith("--cookies=") }) {
+            effectiveArgs.add(0, "--cookies")
+            effectiveArgs.add(1, cookiePath)
+        }
+
         // The last argument is the URL; the rest are options (flag, or flag + value).
-        val url = args.last()
+        val url = effectiveArgs.last()
         val request = YoutubeDLRequest(url)
-        val opts = args.dropLast(1)
+        val opts = effectiveArgs.dropLast(1)
         var i = 0
         while (i < opts.size) {
             val flag = opts[i]
